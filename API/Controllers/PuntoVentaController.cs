@@ -1,4 +1,4 @@
-﻿using BE;
+using BE;
 using BE.PuntoVenta;
 using BE.Seguridad;
 using ClosedXML.Excel;
@@ -728,7 +728,8 @@ namespace API.Controllers
                 var lista = await _puntoVenta.BuscarArticulosPorCodigo(
                     TruncarTexto(codigoArticulo, 50),
                     codigoListaPrecio,
-                    codigoAlmacen
+                    codigoAlmacen,
+                    ObtenerCodigoVendedorSap()
                 );
 
                 return Ok(lista);
@@ -758,7 +759,8 @@ namespace API.Controllers
                     codigoListaPrecio,
                     codigoAlmacen,
                     codigoCliente ?? "",
-                    codigoUmd
+                    codigoUmd,
+                    ObtenerCodigoVendedorSap()
                 );
 
                 return Ok(detalle);
@@ -786,7 +788,8 @@ namespace API.Controllers
                     request.Items,
                     request.CodigoListaPrecio,
                     request.CodigoAlmacen ?? "",
-                    request.CodigoCliente ?? ""
+                    request.CodigoCliente ?? "",
+                    ObtenerCodigoVendedorSap()
                 );
 
                 return Ok(dict);
@@ -841,7 +844,8 @@ namespace API.Controllers
                 var lista = await _puntoVenta.BuscarArticulosAutocomplete(
                     TruncarTexto(textoBusqueda, 200),
                     codigoListaPrecio,
-                    codigoAlmacen
+                    codigoAlmacen,
+                    ObtenerCodigoVendedorSap()
                 );
 
                 return Ok(lista);
@@ -869,7 +873,9 @@ namespace API.Controllers
                     null,
                     null,
                     codigoListaPrecio,
-                    codigoAlmacen
+                    codigoAlmacen,
+                    null,
+                    ObtenerCodigoVendedorSap()
                 );
 
                 return Ok(lista);
@@ -1017,7 +1023,8 @@ namespace API.Controllers
                     TruncarTexto(principioActivo, 200),
                     codigoListaPrecio,
                     codigoAlmacen,
-                    TruncarTexto(titularRs, 200)
+                    TruncarTexto(titularRs, 200),
+                    ObtenerCodigoVendedorSap()
                 );
 
                 return Ok(lista);

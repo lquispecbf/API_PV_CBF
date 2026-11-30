@@ -1270,9 +1270,9 @@ public class PuntoVenta : IPuntoVenta
 
         return (true, null);
     }
-    public async Task<List<ArticuloAutocompleteDTO>> BuscarArticulosAutocomplete(string? textoBusqueda, int codigoListaPrecio, string codigoAlmacen)
+    public async Task<List<ArticuloAutocompleteDTO>> BuscarArticulosAutocomplete(string? textoBusqueda, int codigoListaPrecio, string codigoAlmacen, int codigoVendedorSap = 0)
     {
-        var commandText = _hana.BuildProcedureCall("CBF_SP_PV_BUSCAR_ARTICULOS_AUTOCOMPLETE", 3);
+        var commandText = _hana.BuildProcedureCall("CBF_SP_PV_BUSCAR_ARTICULOS_AUTOCOMPLETE", 4);
 
         return await _hana.QueryListAsync(
             commandText,
@@ -1280,7 +1280,8 @@ public class PuntoVenta : IPuntoVenta
             CommandType.Text,
             _hana.CreateParameter("p1", string.IsNullOrWhiteSpace(textoBusqueda) ? DBNull.Value : textoBusqueda.Trim()),
             _hana.CreateParameter("p2", codigoListaPrecio),
-            _hana.CreateParameter("p3", codigoAlmacen)
+            _hana.CreateParameter("p3", codigoAlmacen),
+            _hana.CreateParameter("p4", codigoVendedorSap)
         );
     }
     private static ArticuloAutocompleteDTO MapArticuloAutocomplete(DbDataReader reader)
@@ -1299,9 +1300,9 @@ public class PuntoVenta : IPuntoVenta
                 : "01"
         };
     }
-    public async Task<List<ArticuloBusquedaSapDTO>> BuscarArticulosDescripcion(string? descripcion, string? codigo, string? laboratorio, string? principioActivo, int codigoListaPrecio, string codigoAlmacen, string? titularRs = null)
+    public async Task<List<ArticuloBusquedaSapDTO>> BuscarArticulosDescripcion(string? descripcion, string? codigo, string? laboratorio, string? principioActivo, int codigoListaPrecio, string codigoAlmacen, string? titularRs = null, int codigoVendedorSap = 0)
     {
-        var commandText = _hana.BuildProcedureCall("CBF_SP_PV_BUSCAR_ARTICULOS_DESCRIPCION", 7);
+        var commandText = _hana.BuildProcedureCall("CBF_SP_PV_BUSCAR_ARTICULOS_DESCRIPCION", 8);
 
         return await _hana.QueryListAsync(
             commandText,
@@ -1313,7 +1314,8 @@ public class PuntoVenta : IPuntoVenta
             _hana.CreateParameter("p4", string.IsNullOrWhiteSpace(principioActivo) ? DBNull.Value : principioActivo.Trim()),
             _hana.CreateParameter("p5", codigoListaPrecio),
             _hana.CreateParameter("p6", codigoAlmacen),
-            _hana.CreateParameter("p7", string.IsNullOrWhiteSpace(titularRs) ? DBNull.Value : titularRs.Trim())
+            _hana.CreateParameter("p7", string.IsNullOrWhiteSpace(titularRs) ? DBNull.Value : titularRs.Trim()),
+            _hana.CreateParameter("p8", codigoVendedorSap)
         );
     }
 
@@ -1328,9 +1330,9 @@ public class PuntoVenta : IPuntoVenta
         );
     }
 
-    public async Task<List<ArticuloBusquedaSapDTO>> BuscarArticulosPorCodigo(string codigoArticulo, int codigoListaPrecio, string codigoAlmacen)
+    public async Task<List<ArticuloBusquedaSapDTO>> BuscarArticulosPorCodigo(string codigoArticulo, int codigoListaPrecio, string codigoAlmacen, int codigoVendedorSap = 0)
     {
-        var commandText = _hana.BuildProcedureCall("CBF_SP_PV_BUSCAR_ARTICULO_POR_CODIGO", 3);
+        var commandText = _hana.BuildProcedureCall("CBF_SP_PV_BUSCAR_ARTICULO_POR_CODIGO", 4);
 
         return await _hana.QueryListAsync(
             commandText,
@@ -1338,12 +1340,13 @@ public class PuntoVenta : IPuntoVenta
             CommandType.Text,
             _hana.CreateParameter("p1", codigoArticulo),
             _hana.CreateParameter("p2", codigoListaPrecio),
-            _hana.CreateParameter("p3", codigoAlmacen)
+            _hana.CreateParameter("p3", codigoAlmacen),
+            _hana.CreateParameter("p4", codigoVendedorSap)
         );
     }
-    public async Task<ArticuloDetalleVentaDTO> BuscarDetalleArticuloVenta(string codigoArticulo, int codigoListaPrecio, string codigoAlmacen, string codigoCliente, int? codigoUmd = null)
+    public async Task<ArticuloDetalleVentaDTO> BuscarDetalleArticuloVenta(string codigoArticulo, int codigoListaPrecio, string codigoAlmacen, string codigoCliente, int? codigoUmd = null, int codigoVendedorSap = 0)
     {
-        var commandText = _hana.BuildProcedureCall("CBF_SP_PV_BUSCAR_ARTICULO_VENTA_RAPIDO", 3);
+        var commandText = _hana.BuildProcedureCall("CBF_SP_PV_BUSCAR_ARTICULO_VENTA_RAPIDO", 4);
 
         var articulo = await _hana.QuerySingleOrDefaultAsync(
             commandText,
@@ -1351,7 +1354,8 @@ public class PuntoVenta : IPuntoVenta
             CommandType.Text,
             _hana.CreateParameter("p1", codigoArticulo.Trim().ToUpperInvariant()),
             _hana.CreateParameter("p2", codigoListaPrecio),
-            _hana.CreateParameter("p3", codigoAlmacen)
+            _hana.CreateParameter("p3", codigoAlmacen),
+            _hana.CreateParameter("p4", codigoVendedorSap)
         );
 
         if (articulo is null)
@@ -1385,7 +1389,8 @@ public class PuntoVenta : IPuntoVenta
         List<ArticuloDetalleVentaItemRequestDTO> items,
         int codigoListaPrecio,
         string codigoAlmacen,
-        string codigoCliente)
+        string codigoCliente,
+        int codigoVendedorSap = 0)
     {
         var resultado = new Dictionary<string, ArticuloDetalleVentaDTO>(StringComparer.OrdinalIgnoreCase);
         if (items is null || items.Count == 0)
@@ -1409,14 +1414,15 @@ public class PuntoVenta : IPuntoVenta
             var tasksHana = chunks.Select(async chunk =>
             {
                 string strCodigos = string.Join(",", chunk);
-                var commandText = _hana.BuildProcedureCall("CBF_SP_PV_BUSCAR_ARTICULOS_VENTA_BATCH", 3);
+                var commandText = _hana.BuildProcedureCall("CBF_SP_PV_BUSCAR_ARTICULOS_VENTA_BATCH", 4);
                 return await _hana.QueryListAsync(
                     commandText,
                     MapArticuloBusquedaSap,
                     CommandType.Text,
                     _hana.CreateParameter("p1", strCodigos),
                     _hana.CreateParameter("p2", codigoListaPrecio),
-                    _hana.CreateParameter("p3", codigoAlmacen)
+                    _hana.CreateParameter("p3", codigoAlmacen),
+                    _hana.CreateParameter("p4", codigoVendedorSap)
                 );
             });
 

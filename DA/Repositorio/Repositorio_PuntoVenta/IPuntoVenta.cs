@@ -23,11 +23,11 @@ public interface IPuntoVenta
     Task<(bool Valido, decimal Disponible, string? Mensaje)> ValidarLimiteCredito(string cardCode, string? payForm, decimal montoNeto, int? docEntrySap = null);
     Task<(bool Valido, string? Mensaje)> ValidarPreciosYPromociones(VentaGuardarRequestDTO request);
     Task<(bool Valido, string? Mensaje)> ValidarNotasCreditoDisponibles(VentaGuardarRequestDTO request);
-    Task<List<ArticuloAutocompleteDTO>> BuscarArticulosAutocomplete(string? textoBusqueda, int codigoListaPrecio, string codigoAlmacen);
-    Task<List<ArticuloBusquedaSapDTO>> BuscarArticulosDescripcion(string? descripcion, string? codigo, string? laboratorio, string? principioActivo, int codigoListaPrecio, string codigoAlmacen, string? titularRs = null);
-    Task<List<ArticuloBusquedaSapDTO>> BuscarArticulosPorCodigo(string codigoArticulo, int codigoListaPrecio, string codigoAlmacen);
-    Task<ArticuloDetalleVentaDTO> BuscarDetalleArticuloVenta(string codigoArticulo, int codigoListaPrecio, string codigoAlmacen, string codigoCliente, int? codigoUmd = null);
-    Task<Dictionary<string, ArticuloDetalleVentaDTO>> BuscarDetalleArticulosVentaBatch(List<ArticuloDetalleVentaItemRequestDTO> items, int codigoListaPrecio, string codigoAlmacen, string codigoCliente);
+    Task<List<ArticuloAutocompleteDTO>> BuscarArticulosAutocomplete(string? textoBusqueda, int codigoListaPrecio, string codigoAlmacen, int codigoVendedorSap = 0);
+    Task<List<ArticuloBusquedaSapDTO>> BuscarArticulosDescripcion(string? descripcion, string? codigo, string? laboratorio, string? principioActivo, int codigoListaPrecio, string codigoAlmacen, string? titularRs = null, int codigoVendedorSap = 0);
+    Task<List<ArticuloBusquedaSapDTO>> BuscarArticulosPorCodigo(string codigoArticulo, int codigoListaPrecio, string codigoAlmacen, int codigoVendedorSap = 0);
+    Task<ArticuloDetalleVentaDTO> BuscarDetalleArticuloVenta(string codigoArticulo, int codigoListaPrecio, string codigoAlmacen, string codigoCliente, int? codigoUmd = null, int codigoVendedorSap = 0);
+    Task<Dictionary<string, ArticuloDetalleVentaDTO>> BuscarDetalleArticulosVentaBatch(List<ArticuloDetalleVentaItemRequestDTO> items, int codigoListaPrecio, string codigoAlmacen, string codigoCliente, int codigoVendedorSap = 0);
     Task<Dictionary<string, List<PromoArticuloSapDTO>>> BuscarPromosArticulosBatch(List<string> codigos, string codigoCliente, int codigoListaPrecio);
     Task<List<UnidadMedidaArticuloSapDTO>> BuscarUmdArticulo(string codigoArticulo);
     Task<List<PromoArticuloSapDTO>> BuscarPromoArticulo(string codigoArticulo, string codigoCliente, int codigoListaPrecio, int codigoUmd);
