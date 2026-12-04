@@ -1,4 +1,4 @@
-using BE.PuntoVenta;
+﻿using BE.PuntoVenta;
 using System.Data;
 
 namespace DA.Repositorio.Repositorio_PuntoVenta;
@@ -23,6 +23,7 @@ public interface IPuntoVenta
     Task<(bool Valido, decimal Disponible, string? Mensaje)> ValidarLimiteCredito(string cardCode, string? payForm, decimal montoNeto, int? docEntrySap = null);
     Task<(bool Valido, string? Mensaje)> ValidarPreciosYPromociones(VentaGuardarRequestDTO request);
     Task<(bool Valido, string? Mensaje)> ValidarNotasCreditoDisponibles(VentaGuardarRequestDTO request);
+    Task<(bool Valido, string? Mensaje)> ValidarDireccionFacturaControlados(VentaGuardarRequestDTO request);
     Task<List<ArticuloAutocompleteDTO>> BuscarArticulosAutocomplete(string? textoBusqueda, int codigoListaPrecio, string codigoAlmacen, int codigoVendedorSap = 0);
     Task<List<ArticuloBusquedaSapDTO>> BuscarArticulosDescripcion(string? descripcion, string? codigo, string? laboratorio, string? principioActivo, int codigoListaPrecio, string codigoAlmacen, string? titularRs = null, int codigoVendedorSap = 0);
     Task<List<ArticuloBusquedaSapDTO>> BuscarArticulosPorCodigo(string codigoArticulo, int codigoListaPrecio, string codigoAlmacen, int codigoVendedorSap = 0);

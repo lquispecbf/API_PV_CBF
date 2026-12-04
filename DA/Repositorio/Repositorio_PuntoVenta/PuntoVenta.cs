@@ -887,6 +887,97 @@ public class PuntoVenta : IPuntoVenta
         return (true, disponible, null);
     }
 
+    public async Task<(bool Valido, string? Mensaje)> ValidarDireccionFacturaControlados(VentaGuardarRequestDTO request)
+    {
+        if (request == null || request.DETALLE == null || request.DETALLE.Count == 0 || string.IsNullOrWhiteSpace(request.CARDCODE))
+            return (true, null);
+
+        var itemCodes = request.DETALLE
+            .Where(d => !d.ES_MERCH && !string.IsNullOrWhiteSpace(d.ITEMCODE) && d.QUANTITY > 0)
+            .Select(d => d.ITEMCODE!.Trim().ToUpperInvariant())
+            .Distinct()
+            .ToList();
+
+        if (itemCodes.Count == 0)
+            return (true, null);
+
+        var tiposControlados = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var chunk in itemCodes.Chunk(200))
+        {
+            var placeholders = string.Join(",", chunk.Select((_, idx) => $"?"));
+            var sqlOitm = $@"SELECT ""ItemCode"", IFNULL(""U_SYP_TCONTROLADO"", '01') AS ""TIPO_CONTROLADO"" FROM ""{_hana.CompanyDB}"".""OITM"" WHERE ""ItemCode"" IN ({placeholders})";
+            var parameters = chunk.Select((code, idx) => _hana.CreateParameter($"p{idx}", code)).ToArray();
+
+            var rows = await _hana.QueryListAsync(
+                sqlOitm,
+                r => (ItemCode: r.IsDBNull(0) ? "" : r.GetString(0), Tipo: r.IsDBNull(1) ? "01" : r.GetString(1)),
+                CommandType.Text,
+                parameters
+            );
+
+            foreach (var row in rows)
+            {
+                if (!string.IsNullOrWhiteSpace(row.ItemCode))
+                    tiposControlados[row.ItemCode.Trim().ToUpperInvariant()] = (row.Tipo ?? "01").Trim();
+            }
+        }
+
+        var tiposPresentes = tiposControlados.Values
+            .Where(t => !string.IsNullOrWhiteSpace(t) && t != "01" && t != "1")
+            .Distinct()
+            .ToList();
+
+        if (tiposPresentes.Count == 0)
+            return (true, null);
+
+        var direcciones = await BuscarDireccionesCliente(request.CARDCODE.Trim());
+        if (direcciones == null || direcciones.Count == 0)
+            return (true, null);
+
+        var dirEnvio = direcciones.FirstOrDefault(d =>
+            string.Equals(d.TIPO_DIRECCION?.Trim(), "S", StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(d.CODIGO_DIRECCION?.Trim(), request.DELIVERY_PLACE?.Trim(), StringComparison.OrdinalIgnoreCase));
+
+        if (dirEnvio == null)
+            return (false, "La dirección de envío seleccionada no está autorizada para comercializar los artículos controlados del detalle.");
+
+        foreach (var tipo in tiposPresentes)
+        {
+            bool autorizado = tipo switch
+            {
+                "02" or "2" => IsAutorizado(dirEnvio.U_CBF_PREC),
+                "03" or "3" => IsAutorizado(dirEnvio.U_CBF_PSI),
+                "04" or "4" => IsAutorizado(dirEnvio.U_CBF_ESTU),
+                "05" or "5" => IsAutorizado(dirEnvio.U_CBF_PSI_IV),
+                _ => false
+            };
+
+            if (!autorizado)
+                return (false, "La dirección de envío seleccionada no está autorizada para comercializar los artículos controlados del detalle.");
+        }
+
+        var dirFacturaPred = direcciones.FirstOrDefault(d =>
+            string.Equals(d.TIPO_DIRECCION?.Trim(), "B", StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(d.ES_PREDETERMINADA?.Trim(), "Y", StringComparison.OrdinalIgnoreCase));
+
+        if (dirFacturaPred != null &&
+            !string.Equals(request.INVOICE_PLACE?.Trim(), dirFacturaPred.CODIGO_DIRECCION?.Trim(), StringComparison.OrdinalIgnoreCase))
+        {
+            string descDir = string.IsNullOrWhiteSpace(dirFacturaPred.DIRECCION)
+                ? ""
+                : $" ({dirFacturaPred.DIRECCION.Trim()})";
+            return (false, $"Para ventas con artículos controlados, solo puede seleccionar la dirección de factura predeterminada: {dirFacturaPred.CODIGO_DIRECCION}{descDir}.");
+        }
+
+        return (true, null);
+
+        static bool IsAutorizado(string? val)
+        {
+            var v = (val ?? "").Trim().ToUpperInvariant();
+            return v == "SI" || v == "Y" || v == "1";
+        }
+    }
+
     public async Task<(bool Valido, string? Mensaje)> ValidarPreciosYPromociones(VentaGuardarRequestDTO request)
     {
         if (request == null || request.DETALLE == null || request.DETALLE.Count == 0)

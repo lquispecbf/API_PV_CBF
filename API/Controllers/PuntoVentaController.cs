@@ -1,4 +1,4 @@
-using BE;
+﻿using BE;
 using BE.PuntoVenta;
 using BE.Seguridad;
 using ClosedXML.Excel;
@@ -1440,6 +1440,15 @@ namespace API.Controllers
                             });
                         }
                     }
+                }
+
+                var validacionDirFactura = await _puntoVenta.ValidarDireccionFacturaControlados(request);
+                if (!validacionDirFactura.Valido)
+                {
+                    return BadRequest(new
+                    {
+                        error = validacionDirFactura.Mensaje
+                    });
                 }
 
                 var usuarioActual = ObtenerUsuarioActual();
