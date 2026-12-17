@@ -1442,6 +1442,21 @@ namespace API.Controllers
                     }
                 }
 
+                var codigosDuplicados = (request.DETALLE ?? new List<VentaDetalleDTO>())
+                    .Where(d => !string.IsNullOrWhiteSpace(d.ITEMCODE))
+                    .GroupBy(d => d.ITEMCODE!.Trim().ToUpperInvariant())
+                    .Where(g => g.Count() > 1)
+                    .Select(g => g.Key)
+                    .ToList();
+
+                if (codigosDuplicados.Count > 0)
+                {
+                    return BadRequest(new
+                    {
+                        error = $"No se permiten artículos duplicados en el detalle de la venta: {string.Join(", ", codigosDuplicados)}."
+                    });
+                }
+
                 var validacionDirFactura = await _puntoVenta.ValidarDireccionFacturaControlados(request);
                 if (!validacionDirFactura.Valido)
                 {
