@@ -963,6 +963,9 @@ public class PuntoVenta : IPuntoVenta
         if (dirFactura == null)
             return (false, "La dirección de factura seleccionada no está autorizada para comercializar los artículos controlados del detalle.");
 
+        if (string.Equals(dirFactura.ES_PREDETERMINADA?.Trim(), "Y", StringComparison.OrdinalIgnoreCase))
+            return (true, null);
+
         foreach (var tipo in tiposPresentes)
         {
             bool autorizadoFactura = tipo switch
