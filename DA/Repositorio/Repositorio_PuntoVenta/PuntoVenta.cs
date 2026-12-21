@@ -956,17 +956,26 @@ public class PuntoVenta : IPuntoVenta
                 return (false, "La dirección de envío seleccionada no está autorizada para comercializar los artículos controlados del detalle.");
         }
 
-        var dirFacturaPred = direcciones.FirstOrDefault(d =>
+        var dirFactura = direcciones.FirstOrDefault(d =>
             string.Equals(d.TIPO_DIRECCION?.Trim(), "B", StringComparison.OrdinalIgnoreCase) &&
-            string.Equals(d.ES_PREDETERMINADA?.Trim(), "Y", StringComparison.OrdinalIgnoreCase));
+            string.Equals(d.CODIGO_DIRECCION?.Trim(), request.INVOICE_PLACE?.Trim(), StringComparison.OrdinalIgnoreCase));
 
-        if (dirFacturaPred != null &&
-            !string.Equals(request.INVOICE_PLACE?.Trim(), dirFacturaPred.CODIGO_DIRECCION?.Trim(), StringComparison.OrdinalIgnoreCase))
+        if (dirFactura == null)
+            return (false, "La dirección de factura seleccionada no está autorizada para comercializar los artículos controlados del detalle.");
+
+        foreach (var tipo in tiposPresentes)
         {
-            string descDir = string.IsNullOrWhiteSpace(dirFacturaPred.DIRECCION)
-                ? ""
-                : $" ({dirFacturaPred.DIRECCION.Trim()})";
-            return (false, $"Para ventas con artículos controlados, solo puede seleccionar la dirección de factura predeterminada: {dirFacturaPred.CODIGO_DIRECCION}{descDir}.");
+            bool autorizadoFactura = tipo switch
+            {
+                "02" or "2" => IsAutorizado(dirFactura.U_CBF_PREC),
+                "03" or "3" => IsAutorizado(dirFactura.U_CBF_PSI),
+                "04" or "4" => IsAutorizado(dirFactura.U_CBF_ESTU),
+                "05" or "5" => IsAutorizado(dirFactura.U_CBF_PSI_IV),
+                _ => false
+            };
+
+            if (!autorizadoFactura)
+                return (false, "La dirección de factura seleccionada no está autorizada para comercializar los artículos controlados del detalle.");
         }
 
         return (true, null);
