@@ -231,6 +231,8 @@ public class PuntoVenta : IPuntoVenta
         try { ordPsi = reader.GetOrdinal("U_CBF_PSI"); } catch { }
         try { ordEstu = reader.GetOrdinal("U_CBF_ESTU"); } catch { }
         try { ordPsiIv = reader.GetOrdinal("U_CBF_PSI_IV"); } catch { }
+        int ordAlco = -1;
+        try { ordAlco = reader.GetOrdinal("U_CBF_ALCO"); } catch { }
 
         return new DireccionClienteSapDTO
         {
@@ -250,7 +252,8 @@ public class PuntoVenta : IPuntoVenta
             U_CBF_PREC = (ordPrec >= 0 && !reader.IsDBNull(ordPrec)) ? (reader.GetString(ordPrec) ?? "NO") : "NO",
             U_CBF_PSI = (ordPsi >= 0 && !reader.IsDBNull(ordPsi)) ? (reader.GetString(ordPsi) ?? "NO") : "NO",
             U_CBF_ESTU = (ordEstu >= 0 && !reader.IsDBNull(ordEstu)) ? (reader.GetString(ordEstu) ?? "NO") : "NO",
-            U_CBF_PSI_IV = (ordPsiIv >= 0 && !reader.IsDBNull(ordPsiIv)) ? (reader.GetString(ordPsiIv) ?? "NO") : "NO"
+            U_CBF_PSI_IV = (ordPsiIv >= 0 && !reader.IsDBNull(ordPsiIv)) ? (reader.GetString(ordPsiIv) ?? "NO") : "NO",
+            U_CBF_ALCO = (ordAlco >= 0 && !reader.IsDBNull(ordAlco)) ? (reader.GetString(ordAlco) ?? "NO") : "NO"
         };
     }
     public async Task<List<TipoEmbalajeSapDTO>> BuscarTiposEmbalaje()
@@ -949,6 +952,7 @@ public class PuntoVenta : IPuntoVenta
                 "03" or "3" => IsAutorizado(dirEnvio.U_CBF_PSI),
                 "04" or "4" => IsAutorizado(dirEnvio.U_CBF_ESTU),
                 "05" or "5" => IsAutorizado(dirEnvio.U_CBF_PSI_IV),
+                "06" or "6" => IsAutorizado(dirEnvio.U_CBF_ALCO),
                 _ => false
             };
 
@@ -974,6 +978,7 @@ public class PuntoVenta : IPuntoVenta
                 "03" or "3" => IsAutorizado(dirFactura.U_CBF_PSI),
                 "04" or "4" => IsAutorizado(dirFactura.U_CBF_ESTU),
                 "05" or "5" => IsAutorizado(dirFactura.U_CBF_PSI_IV),
+                "06" or "6" => IsAutorizado(dirFactura.U_CBF_ALCO),
                 _ => false
             };
 

@@ -1366,6 +1366,11 @@ namespace API.Controllers
                                         tipoNombre = "Psicotrópicos IV B";
                                         permitido = dirEnvio != null && string.Equals(dirEnvio.U_CBF_PSI_IV, "SI", StringComparison.OrdinalIgnoreCase);
                                     }
+                                    else if (tipo == "06" || tipo == "6")
+                                    {
+                                        tipoNombre = "Alcohol";
+                                        permitido = dirEnvio != null && string.Equals(dirEnvio.U_CBF_ALCO, "SI", StringComparison.OrdinalIgnoreCase);
+                                    }
 
                                     if (!permitido)
                                     {
