@@ -1201,6 +1201,21 @@ namespace API.Controllers
                             error = "Para el lugar de entrega seleccionado (Agencia, Centro o Domicilio), solo se permiten las horas de entrega de 8:00 a.m. y 1:00 p.m."
                         });
                     }
+
+                    if (horaEntrega == 13 && !string.IsNullOrWhiteSpace(request.DELIVERY_DATE))
+                    {
+                        var formatosFechaEntrega = new[] { "dd/MM/yyyy", "yyyy-MM-dd", "yyyy/MM/dd", "d/M/yyyy" };
+                        bool fechaEntregaOk = DateTime.TryParseExact(request.DELIVERY_DATE.Trim(), formatosFechaEntrega, CultureInfo.InvariantCulture, DateTimeStyles.None, out var dtEntregaCheck)
+                            || DateTime.TryParse(request.DELIVERY_DATE.Trim(), out dtEntregaCheck);
+
+                        if (fechaEntregaOk && dtEntregaCheck.Date == DateTime.Now.Date && DateTime.Now.Hour >= 12)
+                        {
+                            return BadRequest(new
+                            {
+                                error = "A partir de las 12:00 p.m. no se puede seleccionar el horario de entrega 1:00 p.m."
+                            });
+                        }
+                    }
                 }
 
                 if (!string.IsNullOrWhiteSpace(request.DOCDATE) && !string.IsNullOrWhiteSpace(request.DELIVERY_DATE))
