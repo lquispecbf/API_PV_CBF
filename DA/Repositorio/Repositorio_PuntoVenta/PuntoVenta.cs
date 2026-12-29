@@ -912,29 +912,22 @@ public class PuntoVenta : IPuntoVenta
             .Distinct()
             .ToList();
 
-        var dictUmds = await BuscarUmdsArticulosBatch(codigos);
-        var articulosNoPermitidos = new List<string>();
+        var fraccionados = await ValidarArticulosFraccionadosBatch(codigos);
+        var setFraccionados = new HashSet<string>(
+            (fraccionados ?? new List<ArticuloFraccionadoDTO>())
+                .Where(f => !string.IsNullOrWhiteSpace(f.ITEMCODE) && f.ESTADO)
+                .Select(f => f.ITEMCODE!.Trim().ToUpperInvariant()),
+            StringComparer.OrdinalIgnoreCase);
 
-        foreach (var linea in lineasMultiLote)
-        {
-            var code = linea.ITEMCODE!.Trim().ToUpperInvariant();
-            if (dictUmds.TryGetValue(code, out var umds) && umds != null)
-            {
-                bool tienePza = umds.Any(u =>
-                {
-                    var nombre = (u.NOMBRE ?? "").Trim().ToUpperInvariant();
-                    return nombre == "PZA" || nombre == "PIEZA";
-                });
-                if (tienePza && !articulosNoPermitidos.Contains(code))
-                {
-                    articulosNoPermitidos.Add(code);
-                }
-            }
-        }
+        var articulosNoPermitidos = lineasMultiLote
+            .Select(d => d.ITEMCODE!.Trim().ToUpperInvariant())
+            .Where(code => setFraccionados.Contains(code))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
 
         if (articulosNoPermitidos.Count > 0)
         {
-            return (false, $"Los siguientes artículos tienen habilitada la UMD PZA y no permiten asignar múltiples lotes (deben asignarse de un solo lote): {string.Join(", ", articulosNoPermitidos)}.");
+            return (false, $"Los siguientes artículos están configurados como fraccionados (PZA habilitada) y no permiten asignar múltiples lotes (deben asignarse de un solo lote): {string.Join(", ", articulosNoPermitidos)}.");
         }
 
         return (true, null);
