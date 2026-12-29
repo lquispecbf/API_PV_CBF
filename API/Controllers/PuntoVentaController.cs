@@ -1732,7 +1732,7 @@ namespace API.Controllers
             if (string.IsNullOrWhiteSpace(codigoArticulo)) return null;
 
             // Si vino con query string residual (ej. ?t=...), limpiar
-            int idxQuery = codigoArticulo.IndexOfAny(new[] { '?', '&' });
+            int idxQuery = codigoArticulo.IndexOf('?');
             if (idxQuery >= 0)
             {
                 codigoArticulo = codigoArticulo.Substring(0, idxQuery);
