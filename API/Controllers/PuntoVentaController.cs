@@ -1,4 +1,4 @@
-﻿using BE;
+using BE;
 using BE.PuntoVenta;
 using BE.Seguridad;
 using ClosedXML.Excel;
@@ -1118,6 +1118,35 @@ namespace API.Controllers
                     });
                 }
 
+                // Validación obligatoria: Productos configurados solo para venta al CONTADO
+                var payformTexto = (request.PAYFORM_TEXT ?? "").Trim().ToUpperInvariant();
+                var payformValor = (request.PAYFORM ?? "").Trim().ToUpperInvariant();
+                if (!payformTexto.Contains("CONTADO") && !payformValor.Contains("CONTADO"))
+                {
+                    var itemcodesVenta = request.DETALLE!
+                        .Where(d => !d.ES_MERCH && !string.IsNullOrWhiteSpace(d.ITEMCODE) && (esBorrador || d.QUANTITY > 0))
+                        .Select(d => d.ITEMCODE!.Trim())
+                        .Distinct(StringComparer.OrdinalIgnoreCase)
+                        .ToList();
+
+                    if (itemcodesVenta.Count > 0)
+                    {
+                        var productosSoloContado = await _puntoVenta.ValidarProductosVentaContadoBatch(itemcodesVenta);
+                        if (productosSoloContado.Count > 0)
+                        {
+                            return BadRequest(new
+                            {
+                                error = "La venta no se puede guardar porque para poder vender los siguientes artículos el método de pago debe de ser CONTADO.",
+                                productosSoloContado = productosSoloContado.Select(p => new
+                                {
+                                    codigo = p.ITEMCODE ?? "",
+                                    descripcion = p.ARTICULO ?? ""
+                                }).ToList()
+                            });
+                        }
+                    }
+                }
+
                 bool esLugarCentro = string.Equals(request.DELIVERY_POINT?.Trim(), "CENTRO", StringComparison.OrdinalIgnoreCase);
                 if (!esLugarCentro && string.IsNullOrWhiteSpace(request.SEND_PHONE))
                 {
@@ -1474,6 +1503,15 @@ namespace API.Controllers
                     return BadRequest(new
                     {
                         error = $"No se permiten artículos duplicados en el detalle de la venta: {string.Join(", ", codigosDuplicados)}."
+                    });
+                }
+
+                var validacionMultiLotePza = await _puntoVenta.ValidarLoteUnicoPzaHabilitada(request);
+                if (!validacionMultiLotePza.Valido)
+                {
+                    return BadRequest(new
+                    {
+                        error = validacionMultiLotePza.Mensaje
                     });
                 }
 
@@ -3650,6 +3688,112 @@ namespace API.Controllers
                 return StatusCode(500, new { error = $"Error al buscar artículos merchandising: {ex.Message}" });
             }
         }
+        #endregion
+
+        #region Productos Ventas Contado
+
+        [RequierePermisoModulo("PuntoVenta:ProductoVentaContado")]
+        [HttpPost]
+        public async Task<IActionResult> Buscar_ProductosVentaContado([FromBody] ProductoVentaContadoFiltroDTO filtro)
+        {
+            try
+            {
+                var lista = await _puntoVenta.BuscarProductosVentaContado(filtro ?? new ProductoVentaContadoFiltroDTO());
+                return Ok(lista);
+            }
+            catch (Exception ex)
+            {
+                await _errores.Insertar_Exception(ex);
+                return StatusCode(500, new { error = "Error al buscar productos de venta contado." });
+            }
+        }
+
+        [RequierePermisoModulo("PuntoVenta:ProductoVentaContado")]
+        [HttpPost]
+        public async Task<IActionResult> Obtener_ProductoVentaContado([FromBody] ProductoVentaContadoIdDTO dto)
+        {
+            try
+            {
+                if (dto == null || dto.ID_PRODUCTO_VENTA_CONTADO <= 0)
+                    return BadRequest(new { error = "ID inválido." });
+
+                var item = await _puntoVenta.ObtenerProductoVentaContado(dto.ID_PRODUCTO_VENTA_CONTADO);
+                if (item == null)
+                    return NotFound(new { error = "Registro no encontrado." });
+
+                return Ok(item);
+            }
+            catch (Exception ex)
+            {
+                await _errores.Insertar_Exception(ex);
+                return StatusCode(500, new { error = "Error al obtener producto de venta contado." });
+            }
+        }
+
+        [RequierePermisoModulo("PuntoVenta:ProductoVentaContado")]
+        [RequiereAccionPv(AccionesPvConstantes.ProductoVentaContadoGestionar)]
+        [HttpPost]
+        public async Task<IActionResult> Insertar_ProductoVentaContado([FromBody] ProductoVentaContadoGuardarDTO dto)
+        {
+            try
+            {
+                if (dto == null || string.IsNullOrWhiteSpace(dto.ITEMCODE))
+                    return BadRequest(new { error = "Debe seleccionar un artículo SAP válido." });
+
+                var id = await _puntoVenta.InsertarProductoVentaContado(dto);
+                return Ok(new { id, mensaje = "Producto agregado correctamente." });
+            }
+            catch (Exception ex)
+            {
+                await _errores.Insertar_Exception(ex);
+                return StatusCode(500, new { error = "Error al insertar producto de venta contado." });
+            }
+        }
+
+        [RequierePermisoModulo("PuntoVenta:ProductoVentaContado")]
+        [RequiereAccionPv(AccionesPvConstantes.ProductoVentaContadoGestionar)]
+        [HttpPost]
+        public async Task<IActionResult> Actualizar_ProductoVentaContado([FromBody] ProductoVentaContadoGuardarDTO dto)
+        {
+            try
+            {
+                if (dto == null || dto.ID_PRODUCTO_VENTA_CONTADO <= 0)
+                    return BadRequest(new { error = "Datos inválidos para actualizar." });
+
+                await _puntoVenta.ActualizarProductoVentaContado(dto);
+                return Ok(new { mensaje = "Estado actualizado correctamente." });
+            }
+            catch (Exception ex)
+            {
+                await _errores.Insertar_Exception(ex);
+                return StatusCode(500, new { error = "Error al actualizar producto de venta contado." });
+            }
+        }
+
+        [RequierePermisoModulo("PuntoVenta:ProductoVentaContado")]
+        [RequiereAccionPv(AccionesPvConstantes.ProductoVentaContadoGestionar)]
+        [HttpPost]
+        public async Task<IActionResult> Eliminar_ProductoVentaContado([FromBody] ProductoVentaContadoIdDTO dto)
+        {
+            try
+            {
+                if (dto == null || dto.ID_PRODUCTO_VENTA_CONTADO <= 0)
+                    return BadRequest(new { error = "ID inválido." });
+
+                int usuarioId = 0;
+                var claimId = User.Claims.FirstOrDefault(c => c.Type == "sub" || c.Type == "id" || c.Type == "ID")?.Value;
+                int.TryParse(claimId, out usuarioId);
+
+                await _puntoVenta.EliminarProductoVentaContado(dto.ID_PRODUCTO_VENTA_CONTADO, usuarioId);
+                return Ok(new { mensaje = "Producto inactivado correctamente." });
+            }
+            catch (Exception ex)
+            {
+                await _errores.Insertar_Exception(ex);
+                return StatusCode(500, new { error = "Error al eliminar producto de venta contado." });
+            }
+        }
+
         #endregion
 
         #endregion

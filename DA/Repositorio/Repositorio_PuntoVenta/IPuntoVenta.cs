@@ -1,4 +1,4 @@
-﻿using BE.PuntoVenta;
+using BE.PuntoVenta;
 using System.Data;
 
 namespace DA.Repositorio.Repositorio_PuntoVenta;
@@ -24,6 +24,7 @@ public interface IPuntoVenta
     Task<(bool Valido, string? Mensaje)> ValidarPreciosYPromociones(VentaGuardarRequestDTO request);
     Task<(bool Valido, string? Mensaje)> ValidarNotasCreditoDisponibles(VentaGuardarRequestDTO request);
     Task<(bool Valido, string? Mensaje)> ValidarDireccionFacturaControlados(VentaGuardarRequestDTO request);
+    Task<(bool Valido, string? Mensaje)> ValidarLoteUnicoPzaHabilitada(VentaGuardarRequestDTO request);
     Task<List<ArticuloAutocompleteDTO>> BuscarArticulosAutocomplete(string? textoBusqueda, int codigoListaPrecio, string codigoAlmacen, int codigoVendedorSap = 0);
     Task<List<ArticuloBusquedaSapDTO>> BuscarArticulosDescripcion(string? descripcion, string? codigo, string? laboratorio, string? principioActivo, int codigoListaPrecio, string codigoAlmacen, string? titularRs = null, int codigoVendedorSap = 0);
     Task<List<ArticuloBusquedaSapDTO>> BuscarArticulosPorCodigo(string codigoArticulo, int codigoListaPrecio, string codigoAlmacen, int codigoVendedorSap = 0);
@@ -73,6 +74,14 @@ public interface IPuntoVenta
     Task<List<ArticuloBusquedaSapDTO>> ObtenerDetalleArticulosSap(List<string> codigos);
     Task<List<ArticuloBusquedaSapDTO>> ValidarItemcodesBatch(List<string> itemcodes);
     Task<List<ArticuloFraccionadoDTO>> ValidarArticulosFraccionadosBatch(List<string> itemcodes);
+
+    // Productos Ventas Contado
+    Task<List<ProductoVentaContadoDTO>> BuscarProductosVentaContado(ProductoVentaContadoFiltroDTO filtro);
+    Task<ProductoVentaContadoDTO?> ObtenerProductoVentaContado(int id);
+    Task<int> InsertarProductoVentaContado(ProductoVentaContadoGuardarDTO dto);
+    Task<int> ActualizarProductoVentaContado(ProductoVentaContadoGuardarDTO dto);
+    Task<int> EliminarProductoVentaContado(int id, int usuarioModificacion);
+    Task<List<ProductoVentaContadoDTO>> ValidarProductosVentaContadoBatch(List<string> itemcodes);
 
     // Modificar Condición de Pago
     Task<OrdenCondicionPagoSapDTO?> ObtenerOrdenCondicionPagoSap(int docEntrySap);

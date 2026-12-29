@@ -890,6 +890,56 @@ public class PuntoVenta : IPuntoVenta
         return (true, disponible, null);
     }
 
+    public async Task<(bool Valido, string? Mensaje)> ValidarLoteUnicoPzaHabilitada(VentaGuardarRequestDTO request)
+    {
+        if (request == null || request.DETALLE == null || request.DETALLE.Count == 0)
+            return (true, null);
+
+        var lineasMultiLote = request.DETALLE
+            .Where(d => !d.ES_MERCH && !string.IsNullOrWhiteSpace(d.ITEMCODE) && d.LOTES != null && d.LOTES.Count > 1)
+            .Where(d => d.LOTES
+                .Select(l => (!string.IsNullOrWhiteSpace(l.SYSNUMBER) ? l.SYSNUMBER : (l.DISTNUMBER ?? "")).Trim())
+                .Where(k => !string.IsNullOrEmpty(k))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .Count() > 1)
+            .ToList();
+
+        if (lineasMultiLote.Count == 0)
+            return (true, null);
+
+        var codigos = lineasMultiLote
+            .Select(d => d.ITEMCODE!.Trim().ToUpperInvariant())
+            .Distinct()
+            .ToList();
+
+        var dictUmds = await BuscarUmdsArticulosBatch(codigos);
+        var articulosNoPermitidos = new List<string>();
+
+        foreach (var linea in lineasMultiLote)
+        {
+            var code = linea.ITEMCODE!.Trim().ToUpperInvariant();
+            if (dictUmds.TryGetValue(code, out var umds) && umds != null)
+            {
+                bool tienePza = umds.Any(u =>
+                {
+                    var nombre = (u.NOMBRE ?? "").Trim().ToUpperInvariant();
+                    return nombre == "PZA" || nombre == "PIEZA";
+                });
+                if (tienePza && !articulosNoPermitidos.Contains(code))
+                {
+                    articulosNoPermitidos.Add(code);
+                }
+            }
+        }
+
+        if (articulosNoPermitidos.Count > 0)
+        {
+            return (false, $"Los siguientes artículos tienen habilitada la UMD PZA y no permiten asignar múltiples lotes (deben asignarse de un solo lote): {string.Join(", ", articulosNoPermitidos)}.");
+        }
+
+        return (true, null);
+    }
+
     public async Task<(bool Valido, string? Mensaje)> ValidarDireccionFacturaControlados(VentaGuardarRequestDTO request)
     {
         if (request == null || request.DETALLE == null || request.DETALLE.Count == 0 || string.IsNullOrWhiteSpace(request.CARDCODE))
@@ -5122,5 +5172,138 @@ public class PuntoVenta : IPuntoVenta
     }
 
     #endregion
+
+    // ========== PRODUCTOS VENTAS CONTADO ==========
+
+    public async Task<List<ProductoVentaContadoDTO>> BuscarProductosVentaContado(ProductoVentaContadoFiltroDTO filtro)
+    {
+        var commandText = "SP_BUSCAR_PRODUCTOS_VENTA_CONTADO";
+
+        return await _sql.QueryListAsync(
+            commandText,
+            MapProductoVentaContado,
+            TipoConexionSql.Produccion,
+            CommandType.StoredProcedure,
+            _sql.CreateParameter("@CRITERIO", string.IsNullOrWhiteSpace(filtro.CRITERIO) ? DBNull.Value : filtro.CRITERIO.Trim()),
+            _sql.CreateParameter("@ESTADO", (object?)filtro.ESTADO ?? DBNull.Value)
+        );
+    }
+
+    public async Task<ProductoVentaContadoDTO?> ObtenerProductoVentaContado(int id)
+    {
+        var commandText = "SP_OBTENER_PRODUCTO_VENTA_CONTADO";
+
+        var lista = await _sql.QueryListAsync(
+            commandText,
+            MapProductoVentaContado,
+            TipoConexionSql.Produccion,
+            CommandType.StoredProcedure,
+            _sql.CreateParameter("@ID_PRODUCTO_VENTA_CONTADO", id)
+        );
+
+        return lista.FirstOrDefault();
+    }
+
+    public async Task<int> InsertarProductoVentaContado(ProductoVentaContadoGuardarDTO dto)
+    {
+        var commandText = "SP_INSERTAR_PRODUCTO_VENTA_CONTADO";
+
+        return await _sql.QuerySingleAsync(
+            commandText,
+            reader => reader.GetInt32(0),
+            TipoConexionSql.Produccion,
+            CommandType.StoredProcedure,
+            _sql.CreateParameter("@ITEMCODE", dto.ITEMCODE.Trim()),
+            _sql.CreateParameter("@DESCRIPCION_SAP", string.IsNullOrWhiteSpace(dto.DESCRIPCION_SAP) ? DBNull.Value : dto.DESCRIPCION_SAP.Trim()),
+            _sql.CreateParameter("@USUARIO_CREACION", dto.USUARIO > 0 ? dto.USUARIO : DBNull.Value)
+        );
+    }
+
+    public async Task<int> ActualizarProductoVentaContado(ProductoVentaContadoGuardarDTO dto)
+    {
+        var commandText = "SP_ACTUALIZAR_PRODUCTO_VENTA_CONTADO";
+
+        return await _sql.ExecuteNonQueryAsync(
+            commandText,
+            TipoConexionSql.Produccion,
+            CommandType.StoredProcedure,
+            _sql.CreateParameter("@ID_PRODUCTO_VENTA_CONTADO", dto.ID_PRODUCTO_VENTA_CONTADO),
+            _sql.CreateParameter("@ESTADO", dto.ESTADO),
+            _sql.CreateParameter("@USUARIO_MODIFICACION", dto.USUARIO > 0 ? dto.USUARIO : DBNull.Value)
+        );
+    }
+
+    public async Task<int> EliminarProductoVentaContado(int id, int usuarioModificacion)
+    {
+        var commandText = "SP_ELIMINAR_PRODUCTO_VENTA_CONTADO";
+
+        return await _sql.ExecuteNonQueryAsync(
+            commandText,
+            TipoConexionSql.Produccion,
+            CommandType.StoredProcedure,
+            _sql.CreateParameter("@ID_PRODUCTO_VENTA_CONTADO", id),
+            _sql.CreateParameter("@USUARIO_MODIFICACION", usuarioModificacion > 0 ? usuarioModificacion : DBNull.Value)
+        );
+    }
+
+    public async Task<List<ProductoVentaContadoDTO>> ValidarProductosVentaContadoBatch(List<string> itemcodes)
+    {
+        var codigos = (itemcodes ?? new List<string>())
+            .Where(c => !string.IsNullOrWhiteSpace(c))
+            .Select(c => c.Trim())
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        if (codigos.Count == 0)
+            return new List<ProductoVentaContadoDTO>();
+
+        var commandText = "SP_VALIDAR_PRODUCTOS_VENTA_CONTADO";
+        var csv = string.Join(",", codigos);
+
+        return await _sql.QueryListAsync(
+            commandText,
+            reader =>
+            {
+                int ordId = reader.GetOrdinal("ID_PRODUCTO_VENTA_CONTADO");
+                int ordItem = reader.GetOrdinal("ITEMCODE");
+                int ordArt = reader.GetOrdinal("ARTICULO");
+
+                return new ProductoVentaContadoDTO
+                {
+                    ID_PRODUCTO_VENTA_CONTADO = reader.GetInt32(ordId),
+                    ITEMCODE = reader.IsDBNull(ordItem) ? null : reader.GetString(ordItem),
+                    ARTICULO = reader.IsDBNull(ordArt) ? null : reader.GetString(ordArt),
+                    ESTADO = true
+                };
+            },
+            TipoConexionSql.Produccion,
+            CommandType.StoredProcedure,
+            _sql.CreateParameter("@ITEMCODES", csv)
+        );
+    }
+
+    private static ProductoVentaContadoDTO MapProductoVentaContado(DbDataReader reader)
+    {
+        int ordId = reader.GetOrdinal("ID_PRODUCTO_VENTA_CONTADO");
+        int ordItemcode = reader.GetOrdinal("ITEMCODE");
+        int ordArticulo = reader.GetOrdinal("ARTICULO");
+        int ordEstado = reader.GetOrdinal("ESTADO");
+        int ordUsuCre = reader.GetOrdinal("USUARIO_CREACION");
+        int ordFechaCre = reader.GetOrdinal("FECHAHORA_CREACION");
+        int ordUsuMod = reader.GetOrdinal("USUARIO_MODIFICACION");
+        int ordFechaMod = reader.GetOrdinal("FECHAHORA_MODIFICACION");
+
+        return new ProductoVentaContadoDTO
+        {
+            ID_PRODUCTO_VENTA_CONTADO = reader.GetInt32(ordId),
+            ITEMCODE = reader.IsDBNull(ordItemcode) ? null : reader.GetString(ordItemcode),
+            ARTICULO = reader.IsDBNull(ordArticulo) ? null : reader.GetString(ordArticulo),
+            ESTADO = !reader.IsDBNull(ordEstado) && reader.GetBoolean(ordEstado),
+            USUARIO_CREACION = reader.IsDBNull(ordUsuCre) ? null : reader.GetInt32(ordUsuCre),
+            FECHAHORA_CREACION = reader.IsDBNull(ordFechaCre) ? null : reader.GetString(ordFechaCre),
+            USUARIO_MODIFICACION = reader.IsDBNull(ordUsuMod) ? null : reader.GetInt32(ordUsuMod),
+            FECHAHORA_MODIFICACION = reader.IsDBNull(ordFechaMod) ? null : reader.GetString(ordFechaMod)
+        };
+    }
 }
 
