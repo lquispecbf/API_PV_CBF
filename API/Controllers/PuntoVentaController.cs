@@ -1179,7 +1179,7 @@ namespace API.Controllers
                 }
 
                 var clienteBloqueado = await _puntoVenta.ValidarClienteBloqueado(request.CARDCODE);
-                if (clienteBloqueado != null)
+                if (clienteBloqueado?.ESTADO == 1)
                 {
                     return BadRequest(new
                     {
@@ -2367,8 +2367,21 @@ namespace API.Controllers
                     return BadRequest(new { error = "El código de cliente \"" + dto.CARCODE + "\" no existe en SAP." });
 
                 var existentes = await _puntoVenta.BuscarClientesBloqueados(new ClienteBloqueadoFiltroDTO { CARCODE = dto.CARCODE });
-                if (existentes.Any(x => x.ESTADO))
-                    return BadRequest(new { error = "El cliente con código \"" + dto.CARCODE + "\" ya se encuentra bloqueado activo." });
+                var registroExistente = existentes
+                    .Where(x => x.ESTADO != 0 &&
+                        string.Equals(x.CARCODE?.Trim(), dto.CARCODE.Trim(), StringComparison.OrdinalIgnoreCase))
+                    .OrderBy(x => x.ESTADO == 1 ? 0 : x.ESTADO == 2 ? 1 : 2)
+                    .FirstOrDefault();
+                if (registroExistente != null)
+                {
+                    var estadoActual = registroExistente.ESTADO == 1 ? "Cliente Bloqueado"
+                        : registroExistente.ESTADO == 2 ? "Alerta Punto de Venta"
+                        : $"Estado {registroExistente.ESTADO}";
+                    return BadRequest(new { error = $"El cliente con código \"{dto.CARCODE}\" ya está registrado. Estado actual: {estadoActual}." });
+                }
+
+                if (dto.ESTADO != 1 && dto.ESTADO != 2)
+                    dto.ESTADO = 1;
 
                 var id = await _puntoVenta.InsertarClienteBloqueado(dto);
                 return Ok(new { success = true, message = "Cliente bloqueado registrado correctamente.", id });
@@ -2376,7 +2389,7 @@ namespace API.Controllers
             catch (Exception ex)
             {
                 await _errores.Insertar_Exception(ex);
-                return StatusCode(500, new { error = "Error al insertar el registro." });
+                return StatusCode(500, new { error = $"Error al insertar el registro: {ex.Message}" });
             }
         }
 
@@ -2390,7 +2403,7 @@ namespace API.Controllers
                 var existente = await _puntoVenta.ObtenerClienteBloqueado(dto.ID_CLIENTE_BLOQUEADO);
                 if (existente == null)
                     return NotFound(new { error = "El registro no fue encontrado." });
-                if (!existente.ESTADO)
+                if (existente.ESTADO == 0)
                     return BadRequest(new { error = "No se puede modificar un registro inactivo." });
 
                 var usuarioStr = ObtenerIdUsuarioActual();
@@ -2416,7 +2429,7 @@ namespace API.Controllers
                 var existente = await _puntoVenta.ObtenerClienteBloqueado(dto.ID_CLIENTE_BLOQUEADO);
                 if (existente == null)
                     return NotFound(new { error = "El registro no fue encontrado." });
-                if (!existente.ESTADO)
+                if (existente.ESTADO == 0)
                     return BadRequest(new { error = "No se puede eliminar un registro inactivo." });
 
                 var usuarioStr = ObtenerIdUsuarioActual();
@@ -2439,13 +2452,15 @@ namespace API.Controllers
             try
             {
                 if (string.IsNullOrWhiteSpace(carcode))
-                    return Ok(new { bloqueado = false });
+                    return Ok(new { bloqueado = false, alerta = false, estado = 0 });
 
                 var resultado = await _puntoVenta.ValidarClienteBloqueado(carcode);
-                if (resultado != null)
-                    return Ok(new { bloqueado = true, motivo = resultado.MOTIVO_BLOQUEO });
+                if (resultado != null && resultado.ESTADO == 1)
+                    return Ok(new { bloqueado = true, alerta = false, estado = 1, motivo = resultado.MOTIVO_BLOQUEO });
+                if (resultado != null && resultado.ESTADO == 2)
+                    return Ok(new { bloqueado = false, alerta = true, estado = 2, motivo = resultado.MOTIVO_BLOQUEO });
 
-                return Ok(new { bloqueado = false });
+                return Ok(new { bloqueado = false, alerta = false, estado = 0 });
             }
             catch (Exception ex)
             {
@@ -2522,7 +2537,7 @@ namespace API.Controllers
                 var existentes = await _puntoVenta.BuscarClientesBloqueados(buscarTodos);
                 foreach (var ex in existentes)
                 {
-                    if (ex.ESTADO && !string.IsNullOrEmpty(ex.CARCODE))
+                    if (ex.ESTADO != 0 && !string.IsNullOrEmpty(ex.CARCODE))
                         carcodesExistentes.Add(ex.CARCODE.Trim().ToUpperInvariant());
                 }
 
@@ -2587,7 +2602,7 @@ namespace API.Controllers
                         {
                             CARCODE = clienteSap.CODIGO_CLIENTE ?? "",
                             MOTIVO_BLOQUEO = motivo,
-                            ESTADO = true,
+                            ESTADO = 1,
                             USUARIO = usuario
                         };
 
@@ -2637,7 +2652,7 @@ namespace API.Controllers
                 ws.Cell(fila, 3).Value = item.RUC ?? "";
                 ws.Cell(fila, 4).Value = item.CARCODE ?? "";
                 ws.Cell(fila, 5).Value = item.MOTIVO_BLOQUEO ?? "";
-                ws.Cell(fila, 6).Value = item.ESTADO ? "ACTIVO" : "INACTIVO";
+                ws.Cell(fila, 6).Value = item.ESTADO == 1 ? "CLIENTE BLOQUEADO" : (item.ESTADO == 2 ? "ALERTA PUNTO DE VENTA" : "CLIENTE DESBLOQUEADO");
                 ws.Cell(fila, 7).Value = item.FECHAHORA_CREACION ?? "";
                 fila++;
             }
@@ -2780,7 +2795,7 @@ namespace API.Controllers
             catch (Exception ex)
             {
                 await _errores.Insertar_Exception(ex);
-                return StatusCode(500, new { error = "Error al insertar el registro." });
+                return StatusCode(500, new { error = $"Error al insertar el registro: {ex.Message}" });
             }
         }
 

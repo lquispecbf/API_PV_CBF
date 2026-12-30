@@ -3872,7 +3872,7 @@ public class PuntoVenta : IPuntoVenta
             ID_CLIENTE_BLOQUEADO = reader.GetInt32(ordId),
             CARCODE = reader.IsDBNull(ordCarcode) ? null : reader.GetString(ordCarcode),
             MOTIVO_BLOQUEO = reader.IsDBNull(ordMotivo) ? null : reader.GetString(ordMotivo),
-            ESTADO = !reader.IsDBNull(ordEstado) && reader.GetBoolean(ordEstado),
+            ESTADO = reader.IsDBNull(ordEstado) ? 0 : Convert.ToInt32(reader.GetValue(ordEstado)),
             USUARIO_CREACION = reader.IsDBNull(ordUsuCre) ? null : reader.GetInt32(ordUsuCre),
             FECHAHORA_CREACION = reader.IsDBNull(ordFechaCre) ? null : reader.GetString(ordFechaCre),
             USUARIO_MODIFICACION = reader.IsDBNull(ordUsuMod) ? null : reader.GetInt32(ordUsuMod),
@@ -3924,6 +3924,7 @@ public class PuntoVenta : IPuntoVenta
             CommandType.StoredProcedure,
             _sql.CreateParameter("@CARCODE", dto.CARCODE),
             _sql.CreateParameter("@MOTIVO_BLOQUEO", dto.MOTIVO_BLOQUEO),
+            _sql.CreateParameter("@ESTADO", dto.ESTADO > 0 ? dto.ESTADO : 1),
             _sql.CreateParameter("@USUARIO_CREACION", dto.USUARIO)
         );
 
@@ -3960,8 +3961,14 @@ public class PuntoVenta : IPuntoVenta
 
     public async Task<ClienteBloqueadoDTO?> ValidarClienteBloqueado(string carcode)
     {
-        var lista = await BuscarClientesBloqueados(new ClienteBloqueadoFiltroDTO { CARCODE = carcode, ESTADO = true });
-        return lista.FirstOrDefault();
+        if (string.IsNullOrWhiteSpace(carcode))
+            return null;
+
+        var codigo = carcode.Trim();
+        var lista = await BuscarClientesBloqueados(new ClienteBloqueadoFiltroDTO { CARCODE = codigo, ESTADO = null });
+        var coincidencias = lista.Where(x => string.Equals(x.CARCODE?.Trim(), codigo, StringComparison.OrdinalIgnoreCase));
+        return coincidencias.FirstOrDefault(x => x.ESTADO == 1)
+            ?? coincidencias.FirstOrDefault(x => x.ESTADO == 2);
     }
 
     public async Task<List<ClienteBusquedaSapDTO>> ObtenerDetalleClientesSap(List<string> codigos)
